@@ -25,7 +25,7 @@ services:
       - OLLAMA_MAX_LOADED_MODELS=${OLLAMA_MAX_LOADED_MODELS:-3}
       - OLLAMA_KEEP_ALIVE=${OLLAMA_KEEP_ALIVE:-5m}
 
-    # Published on all interfaces: Silo reaches it over the LAN at 192.168.252.20.
+    # Published on all interfaces: Silo reaches it over the LAN at <host-lan-ip>.
     # The Ollama API has no authentication; keep this port off the WAN.
     ports:
       - "${OLLAMA_PORT:-11434}:11434"

@@ -16,7 +16,7 @@ consumers and configuration are in README.md; measured performance is in BENCHMA
   `reasoning_effort: "none"` on /v1). Don't add Modelfiles for it: `PARAMETER think false` is
   rejected and `SYSTEM /no_think` does nothing.
 - **Consumers:** Silo (`~/Projects/silo/deploy`) uses this as its `ollama` AI provider over the LAN
-  (`http://192.168.252.20:11434`, OpenAI-compatible routes). opn_boss calls `/api/generate` on
+  (`http://<host-lan-ip>:11434`, OpenAI-compatible routes). opn_boss calls `/api/generate` on
   localhost. ha_boss no longer uses an LLM. Changing the port, binding or model names affects them.
 - **GPU sharing:** only card1/renderD129 (Arc) is passed in. renderD128 (UHD 770) is Silo's QSV
   transcoder; don't pass all of /dev/dri.
