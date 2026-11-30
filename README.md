@@ -1,82 +1,72 @@
 # ollama-local
 
-Containerized local LLM inference via [Ollama](https://ollama.com/) with Intel Arc A770 GPU acceleration (Level Zero / SYCL backend).
+Ollama on the Intel Arc A770 (16 GB) using the stock `ollama/ollama` image and its
+Vulkan backend. API at `http://localhost:11434`, and on the LAN at `http://192.168.252.20:11434`.
 
-## Stack
-
-- **Ollama API** — port 11434, SYCL-accelerated inference on Arc A770 16GB
-- **Image** — local build extending [eleiton/ollama-intel-arc](https://github.com/eleiton/ollama-intel-arc) (`ollama-arc-sycl:3.3.4`, Ollama v0.18.3)
-
-## Quick Start
+## Quick start
 
 ```bash
-# First time
-./manage.sh build          # build ollama-arc-sycl:3.3.4-fixed
+cp .env.example .env       # then adjust
 ./manage.sh start
-./manage.sh pull-models    # pulls llama3.1:8b, phi3:mini, qwen3:8b + creates qwen3:8b-nothink
-
-# Or all in one
-./manage.sh quick-start
+./manage.sh provision      # pulls everything in models.txt
+./manage.sh status         # confirms the A770 is the inference device
 ```
 
-## Common Commands
+## Commands
 
 ```bash
-./manage.sh start              # Start container
-./manage.sh stop               # Stop container
-./manage.sh status             # Container + API status
-./manage.sh health             # Full health check
-./manage.sh logs               # Stream logs
-./manage.sh shell              # bash into container
-
-./manage.sh pull <model>       # Download a model
-./manage.sh pull-models        # Pull required models + create custom variants
-./manage.sh create-models      # Create Modelfile variants (qwen3:8b-nothink)
-./manage.sh models             # List installed models
-./manage.sh chat <model>       # Interactive chat
-./manage.sh benchmark          # Token/sec test (uses llama3.1:8b)
-
-./manage.sh hardware-test      # Verify SYCL/Level Zero GPU detection
-./manage.sh hardware-info      # Show GPU + CPU info
+./manage.sh start | stop | restart | status | logs | shell
+./manage.sh update             # after bumping OLLAMA_VERSION in .env
+./manage.sh provision          # pull models.txt
+./manage.sh chat qwen3:8b
+./manage.sh ollama list        # any ollama CLI command: pull, rm, ps, show ...
+./manage.sh bench --label <name> --out benchmarks/$(date +%F).jsonl
 ```
 
-## Models
+## Consumers
 
-| Model | VRAM | Notes |
-|-------|------|-------|
-| `qwen3:8b-nothink` | ~4.9GB | Recommended — thinking disabled, ~16 tok/s |
-| `qwen3:8b` | ~4.9GB | Reasoning mode — ~8 tok/s visible |
-| `llama3.1:8b` | ~4.7GB | Clean, non-reasoning, good for benchmarks |
-| `phi3:mini` | ~2.3GB | Lightweight |
+| Consumer | Endpoint(s) | Model | Notes |
+|---|---|---|---|
+| Silo (AI provider, type `ollama`) | `/v1/chat/completions`, `/v1/embeddings`, `/api/tags` | qwen3:8b (chat); embedding model TBD | Base URL `http://192.168.252.20:11434`. Set `ai.reasoning_effort` to `none` for qwen3 models |
+| opn_boss | `/api/generate` | phi3:mini (code default) / llama3.2:3b (config, not installed) | |
 
-`qwen3:8b-nothink` is created automatically by `./manage.sh pull-models` from `models/Modelfile.qwen3-8b-nothink`. Per-prompt override: append `/think` or `/no_think`.
+## Thinking models (qwen3, qwen3.5)
+
+They reason before answering by default: about 250 to 400 extra tokens, around 10 s per
+call. The only way to turn that off is per request:
+
+- native API: `"think": false`
+- OpenAI-compatible API: `"reasoning_effort": "none"`
+
+Modelfile approaches don't work. `PARAMETER think false` is rejected and
+`SYSTEM /no_think` is ignored (verified on 0.40.19, see BENCHMARKS.md).
 
 ## Configuration
 
-Copy `.env.template` to `.env` and adjust as needed. Key settings:
+All settings are in `.env` (template: `.env.example`). Ollama settings that matter:
 
-```bash
-MODELS_PATH=/gow/ai/ollama        # model weight storage (NVMe)
-GPU_CARD_DEVICE=/dev/dri/card1    # Arc A770
-GPU_RENDER_DEVICE=/dev/dri/renderD129
-OLLAMA_CONTEXT_LENGTH=32768
-OLLAMA_MAX_LOADED_MODELS=3
-```
+| Variable | Value | Why |
+|---|---|---|
+| `OLLAMA_FLASH_ATTENTION` | `true` (fixed in compose) | Required for the quantized KV cache; models fail to load without it |
+| `OLLAMA_KV_CACHE_TYPE` | `q8_0` | Halves KV memory, so 8–9B models fit fully on GPU at 32k |
+| `OLLAMA_CONTEXT_LENGTH` | `32768` | Per slot. KV memory scales with context × parallel |
+| `OLLAMA_NUM_PARALLEL` | `2` | |
+| `OLLAMA_MAX_LOADED_MODELS` | `3` | Only one 8B model fits at 32k × 2 (~9–10 GB each); others are evicted (~2–3 s reload) |
 
-See [OPERATIONS.md](OPERATIONS.md) for full reference.
+Only the Arc (`card1`/`renderD129`) is passed into the container. The iGPU
+(`card0`/`renderD128`) is Silo's transcoder.
 
-## Architecture
+## Upgrading
 
-The base image (`ollama-arc-sycl:3.3.4`) must be built locally from [eleiton/ollama-intel-arc](https://github.com/eleiton/ollama-intel-arc). `Dockerfile.sycl-fix` extends it to add `libsycl-native-bfloat16.spv`, which is required for inference but missing from the upstream build.
+1. Set `OLLAMA_VERSION` in `.env` to the new `ollama/ollama` tag.
+2. Run `./manage.sh update`, then `./manage.sh bench …` and compare against BENCHMARKS.md.
+   This runs a load test that briefly unloads models, so consumers see a few seconds of reload.
 
-```
-Dockerfile.sycl-fix
-  FROM intel/oneapi-basekit:2025.2.2  ← copies missing SPV file
-  FROM ollama-arc-sycl:3.3.4          ← eleiton build (Ollama v0.18.3 + SYCL ggml)
-  → ollama-arc-sycl:3.3.4-fixed
-```
+Rollback: set the old tag and run `./manage.sh update`. The model store is shared and compatible.
 
-## Downstream Projects
+## Troubleshooting
 
-- **ha_boss** — Home Assistant automation agent (`http://localhost:11434`, model: `qwen3:8b-nothink`)
-- **opn_boss** — OPNsense firewall analysis agent (`http://localhost:11434`, model: `qwen3:8b-nothink`)
+- **Slow (~8 tok/s) or high CPU:** check `./manage.sh ollama ps`. If PROCESSOR shows a CPU share,
+  the model plus its KV cache doesn't fit. Lower the context or parallel, or unload other models.
+- **`./manage.sh status` shows no GPU line:** check `ls -l /dev/dri/by-path` and the device paths in `.env`.
+- **Model fails to load with "quantized V cache requires flash_attn":** flash attention has been turned off.
