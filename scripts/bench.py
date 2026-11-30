@@ -44,7 +44,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--base", default="http://localhost:11434")
     ap.add_argument("--label", required=True)
-    ap.add_argument("--models", default="llama3.1:8b,qwen3:8b,phi3:mini")
+    ap.add_argument("--models", default="qwen3:8b,qwen3.5:9b,phi3:mini")
     ap.add_argument("--runs", type=int, default=3)
     ap.add_argument("--out", required=True)
     ap.add_argument("--fit-model", default="qwen3:8b")
