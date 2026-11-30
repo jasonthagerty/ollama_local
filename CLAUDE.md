@@ -16,12 +16,13 @@ consumers and configuration are in README.md; measured performance is in BENCHMA
   `reasoning_effort: "none"` on /v1). Don't add Modelfiles for it: `PARAMETER think false` is
   rejected and `SYSTEM /no_think` does nothing.
 - **Consumers:** Silo (`~/Projects/silo/deploy`) uses this as its `ollama` AI provider over the LAN
-  (`http://192.168.252.20:11434`, OpenAI-compatible routes). ha_boss and opn_boss call `/api/generate`
-  on localhost. Changing the port, binding or model names affects them.
+  (`http://192.168.252.20:11434`, OpenAI-compatible routes). opn_boss calls `/api/generate` on
+  localhost. ha_boss no longer uses an LLM. Changing the port, binding or model names affects them.
 - **GPU sharing:** only card1/renderD129 (Arc) is passed in. renderD128 (UHD 770) is Silo's QSV
   transcoder; don't pass all of /dev/dri.
 - **Model store** is `MODELS_PATH=/gow/ai/ollama` (NVMe), shared across Ollama versions.
-- **Only one 8B model stays in VRAM** at 32k × 2 slots (~9–10 GB each). Different consumers on
-  different 8B models evict each other, at ~2–3 s per reload.
+- **Only one model stays in VRAM** at 32k × 2 slots: 8B models take ~9–10 GB, and phi3:mini ~17 GB
+  (no GQA, so it spills to CPU even alone). Consumers on different models evict each other, at
+  ~2–3 s per reload.
 - `./data/` holds about 12 GB from the IPEX/OpenVINO/WebUI era. Nothing reads it; compose requires
   `MODELS_PATH` to be set, so it can't fall back to it.

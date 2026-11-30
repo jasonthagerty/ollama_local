@@ -1,5 +1,4 @@
 # Models ./manage.sh provision pulls. One per line; # comments.
 qwen3:8b        # general chat; send "think": false (or reasoning_effort "none") to skip reasoning
 qwen3.5:9b      # newer generation; same thinking caveat
-llama3.1:8b     # ha_boss (config-multi-instance.yaml)
 phi3:mini       # opn_boss code default; legacy
