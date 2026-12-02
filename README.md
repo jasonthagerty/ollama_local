@@ -27,7 +27,7 @@ cp .env.example .env       # then adjust
 
 | Consumer | Endpoint(s) | Model | Notes |
 |---|---|---|---|
-| Silo (AI provider, type `ollama`) | `/v1/chat/completions`, `/v1/embeddings`, `/api/tags` | qwen3:8b (chat); embedding model TBD | Base URL `http://<host-lan-ip>:11434`. Set `ai.reasoning_effort` to `none` for qwen3 models |
+| Silo (AI provider, type `ollama`) | `/v1/chat/completions`, `/v1/embeddings`, `/api/tags` | qwen3:8b (chat); qwen3-embedding:0.6b (embeddings) | Base URL `http://<host-lan-ip>:11434`. Set `ai.reasoning_effort` to `none` for qwen3 models |
 | opn_boss | `/api/generate` | phi3:mini (code default) / llama3.2:3b (config, not installed) | |
 
 ## Thinking models (qwen3, qwen3.5)

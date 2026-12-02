@@ -2,3 +2,4 @@
 qwen3:8b        # general chat; send "think": false (or reasoning_effort "none") to skip reasoning
 qwen3.5:9b      # newer generation; same thinking caveat
 phi3:mini       # opn_boss code default; legacy
+qwen3-embedding:0.6b  # Silo recommendation embeddings (1024 dims); changing it needs a Silo embeddings reset
